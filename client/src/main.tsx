@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { ArenaScene, Hud, Mode } from './game/ArenaScene';
 import { audio, sfx } from './game/sfx';
 import { CFG, PLAYERS, POWERS, Power, Level, Match, Side } from '../../shared/game';
+import Backdrop from './Backdrop';
 import './styles.css';
 
 interface Room { code: string; status: 'lobby' | 'playing' | 'finished'; match: Match; matchId: string; timeLeft: number;
@@ -74,6 +75,7 @@ function App() {
   const [code, setCode] = useState(invite), [error, setError] = useState('');
   const [online, setOnline] = useState(true), [round, setRound] = useState(0);
   const joined = useRef(invite);
+  const [sound, setSound] = useState(audio.on), [settings, setSettings] = useState(false);
 
   const reset = (message = '') => {
     joined.current = ''; setRoom(undefined); setMode(undefined); setError(message);
@@ -108,38 +110,63 @@ function App() {
 
   if (room) {
     const link = `${location.origin}${location.pathname}?room=${room.code}`;
-    return <main className="menu">{banner}
-      <h2>Room code: {room.code}</h2>
+    return <main className="menu"><Backdrop />{banner}<section className="card lobby">
+      <h2>Room code</h2><div className="code">{room.code}</div>
       <input readOnly value={link} onFocus={e => e.target.select()} />
       <button onClick={() => navigator.clipboard?.writeText(link)}>Copy invitation link</button>
       {room.players.map((p, i) => <p key={i} className="player">
         <i style={{ background: i ? '#e8588a' : '#3478c6' }} />{PLAYERS[i].name}{i === side && ' (you)'}: {!p ? 'waiting…' : !p.online ? 'reconnecting…' : p.ready ? 'ready' : 'not ready'}</p>)}
       <button disabled={!room.players.every(p => p) || room.players[side]?.ready} onClick={() => socket.emit('player:ready')}>Ready</button>
-      <button onClick={leave}>{side === 0 ? 'Cancel room' : 'Leave room'}</button>
-    </main>;
+      <button className="plain" onClick={leave}>{side === 0 ? 'Cancel room' : 'Leave room'}</button>
+    </section></main>;
   }
 
   if (mode && mode !== 'online') return <Arena key={round} mode={mode} level={level} side={0}
     onLeave={() => setMode(undefined)} onRematch={() => setRound(round + 1)} />;
 
+  const create = () => { sfx('click'); setError(''); joined.current = ''; socket.connect(); socket.emit('room:create', token, entered); };
   return (
-    <main className="menu">{banner}
-      <h1>Fortress Duel</h1>
-      <p>Aim with mouse or finger, hold to build power, let go to throw.</p>
-      <div className="row">
-        <button onClick={() => { sfx('click'); setError(''); joined.current = ''; socket.connect(); socket.emit('room:create', token, entered); }}>Create room</button>
-        <input placeholder="Room code" maxLength={6} value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
-        <button disabled={code.length !== 6} onClick={() => join(code)}>Join room</button>
+    <main className="menu"><Backdrop />{banner}
+      <nav className="corner">
+        <button className="icon" aria-label={sound ? 'Mute sound' : 'Turn sound on'} onClick={() => { audio.on = !sound; setSound(!sound); }}>{sound ? '🔊' : '🔇'}</button>
+        <button className="icon" aria-label="Settings and help" aria-expanded={settings} onClick={() => setSettings(!settings)}>⚙️</button>
+      </nav>
+      {settings && <div className="card settings">
+        <h2>Settings</h2>
+        <label><input type="checkbox" checked={sound} onChange={() => { audio.on = !sound; setSound(!sound); }} /> Sound effects</label>
+        <h3>How to play</h3>
+        <p>Aim with your mouse or finger, hold to build power, then let go. Each power works once per match.</p>
+        <button onClick={() => setSettings(false)}>Done</button>
+      </div>}
+      <header><h1>Fortress Duel</h1><p>Aim, charge and knock your rival down.</p></header>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="modes">
+        <section className="card online">
+          <h2><span>🌍</span> Online multiplayer</h2><p>Play a friend on another device.</p>
+          <div className="row">
+            <button onClick={create}>Create room</button>
+            <form onSubmit={e => { e.preventDefault(); if (code.length === 6) join(code); }}>
+              <input className="codebox" aria-label="Room code" placeholder="CODE" maxLength={6} autoComplete="off" value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
+              <button className="blue" disabled={code.length !== 6}>Join room</button>
+            </form>
+          </div>
+        </section>
+        <section className="card">
+          <h2><span>👫</span> Local multiplayer</h2><p>Take turns on one device.</p>
+          <button onClick={() => play('local')}>Start duel</button>
+        </section>
+        <section className="card">
+          <h2><span>🎯</span> Practice</h2><p>Learn your aim with no timer.</p>
+          <button onClick={() => play('practice')}>Practise</button>
+        </section>
+        <section className="card">
+          <h2><span>🤖</span> Play computer</h2>
+          <div className="levels" role="group" aria-label="Difficulty">
+            {(['easy', 'medium', 'hard'] as Level[]).map(l => <button key={l} aria-pressed={level === l} onClick={() => setLevel(l)}>{l[0].toUpperCase() + l.slice(1)}</button>)}
+          </div>
+          <button onClick={() => play('cpu')}>Fight computer</button>
+        </section>
       </div>
-      <div className="row">
-        <button onClick={() => play('local')}>Local multiplayer</button>
-        <button onClick={() => play('practice')}>Practice</button>
-        <button onClick={() => play('cpu')}>Play computer</button>
-        <select value={level} onChange={e => setLevel(e.target.value as Level)}>
-          <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
-        </select>
-      </div>
-      {error && <p role="alert">{error}</p>}
     </main>
   );
 }
