@@ -54,5 +54,5 @@ input.codebox { width: 11rem; font-size: 1.3rem; letter-spacing: .3em; }
 @media (max-width: 760px) { .modes { grid-template-columns: 1fr; max-width: 420px; } form { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .cloud, .flag { animation: none; } button { transition: none; } }
 @media (orientation: portrait) and (max-width: 700px) {
-  .arena::after { content: 'Turn your phone sideways to play'; position: absolute; inset: 0; display: grid; place-items: center; padding: 2rem; background: var(--ink); color: #fff; font-size: 1.5rem; text-align: center; }
+  .arena::after { content: 'For the best view, turn your phone sideways'; position: absolute; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); left: 12px; z-index: 5; padding: .45rem .7rem; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: .85rem; text-align: center; pointer-events: none; }
 }

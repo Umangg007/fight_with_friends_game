@@ -27,8 +27,23 @@ export class ArenaScene extends Phaser.Scene {
     return this.mode !== 'cpu' || this.match.turn === 0;
   }
 
-  sync(m: Match, time: number, locked: boolean) {
-    this.next = { m, time, locked };
+  sync(m: Match | null | undefined, time: number, locked: boolean) {
+    const incoming = (m ?? {}) as Partial<Match>;
+    const hp: [number, number] = Array.isArray(incoming.hp)
+      ? [Number(incoming.hp[0] ?? CFG.hp), Number(incoming.hp[1] ?? CFG.hp)]
+      : [CFG.hp, CFG.hp];
+    const used: [Power[], Power[]] = [
+      Array.isArray(incoming.used?.[0]) ? [...incoming.used[0]] : [],
+      Array.isArray(incoming.used?.[1]) ? [...incoming.used[1]] : [],
+    ];
+    const normalized: Match = {
+      turnId: Number.isFinite(incoming.turnId) ? incoming.turnId! : 1,
+      turn: incoming.turn === 0 || incoming.turn === 1 ? incoming.turn : 0,
+      hp,
+      winner: incoming.winner === 0 || incoming.winner === 1 ? incoming.winner : null,
+      used,
+    };
+    this.next = { m: normalized, time, locked };
     if (this.ready && this.phase !== 'flight') this.apply();
   }
 
