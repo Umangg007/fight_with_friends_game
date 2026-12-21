@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { io } from 'socket.io-client';
 import { ArenaScene, Hud, Mode } from './game/ArenaScene';
 import { audio, sfx } from './game/sfx';
-import { CFG, PLAYERS, Level, Match, Side } from '../../shared/game';
+import { CFG, PLAYERS, POWERS, Power, Level, Match, Side } from '../../shared/game';
 import './styles.css';
 
 interface Room { code: string; status: 'lobby' | 'playing' | 'finished'; match: Match; matchId: string; timeLeft: number;
@@ -27,11 +27,11 @@ function Arena({ mode, level, room, side, onLeave, onRematch }:
     let last = '';
     const s = new ArenaScene(mode, level,
       h => { const j = JSON.stringify(h); if (j !== last) { last = j; setHud(h); } },
-      (angle, power) => socket.emit('throw:submit', { angle, power, matchId: latest.current!.matchId, turnId: latest.current!.match.turnId }));
+      (angle, power, kind) => socket.emit('throw:submit', { angle, power, kind, matchId: latest.current!.matchId, turnId: latest.current!.match.turnId }));
     s.mine = side; scene.current = s;
     game.current = new Phaser.Game({ type: Phaser.AUTO, parent: host.current!, width: CFG.width, height: CFG.height,
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: s });
-    const thrown = (t: { angle: number; power: number }) => s.fire(t.angle, t.power);
+    const thrown = (t: { angle: number; power: number; kind: Power }) => s.fire(t.angle, t.power, t.kind);
     socket.on('throw:accepted', thrown);
     return () => { socket.off('throw:accepted', thrown); game.current!.destroy(true); };
   }, []);
@@ -51,6 +51,10 @@ function Arena({ mode, level, room, side, onLeave, onRematch }:
         <span>{hud.turn ? 'Slipper' : 'Ball'}</span>
         <label>Power <meter max={100} value={hud.power} /></label>
         {away && room.status === 'playing' && <strong>Opponent reconnecting…</strong>}
+      </div>}
+      {hud && hud.winner === null && <div className="powers">
+        {POWERS.map(k => <button key={k} className={hud.kind === k ? 'on' : ''} disabled={hud.used.includes(k) || (online && hud.turn !== side) || (mode === 'cpu' && hud.turn === 1)}
+          onClick={() => scene.current!.choose(k)}>{{ mega: '💥 Mega', triple: '✨ Triple', pierce: '🗡️ Pierce', heal: '❤️ Heal' }[k]}</button>)}
       </div>}
       {hud && hud.winner !== null && <div className="panel result">
         <h2>{PLAYERS[hud.winner].name} wins!</h2>

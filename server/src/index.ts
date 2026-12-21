@@ -2,7 +2,7 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
 import { Server, Socket } from 'socket.io';
-import { CFG, Match, Side, newMatch, resolve, simulate } from '../../shared/game';
+import { CFG, Match, Side, Power, POWERS, newMatch, resolve, attack } from '../../shared/game';
 
 interface Player { token: string; sid: string; online: boolean; ready: boolean; rematch: boolean; drop?: NodeJS.Timeout }
 interface Room { code: string; players: (Player | null)[]; status: 'lobby' | 'playing' | 'finished';
@@ -95,14 +95,16 @@ io.on('connection', (socket: Socket) => {
     const { r, side } = m;
     if (r.status !== 'playing' || r.busy || side !== r.match.turn || r.players.some(p => !p?.online)) return;
     if (d?.matchId !== r.matchId || d.turnId !== r.match.turnId || !Number.isFinite(d.angle) || !Number.isFinite(d.power)) return;
+    const kind: Power = POWERS.includes(d.kind) ? d.kind : 'none';
+    if (r.match.used[side].includes(kind)) return;
     r.busy = true; clearTimeout(r.timer);
-    const shot = simulate(side, d.angle, d.power);
-    io.to(r.code).emit('throw:accepted', { angle: d.angle, power: d.power });
+    const a = attack(side, d.angle, d.power, kind);
+    io.to(r.code).emit('throw:accepted', { angle: d.angle, power: d.power, kind });
     r.timer = setTimeout(() => {
-      r.match = resolve(r.match, shot.damage);
+      r.match = resolve(r.match, a.damage, kind);
       if (r.match.winner !== null) r.status = 'finished';
       startTurn(r);
-    }, shot.path.length / 120 * 1000);
+    }, Math.max(100, ...a.shots.map(s => s.path.length)) / 120 * 1000);
   });
 
   socket.on('rematch:request', () => {
