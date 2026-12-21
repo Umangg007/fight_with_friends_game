@@ -1,8 +1,8 @@
 // Pure rules and physics. The Phase 5 server will import this same file.
-export const CFG = { width: 1280, height: 720, ground: 600, hp: 100, gravity: 900,
-  minPower: 300, maxPower: 1150, chargeMs: 1400, turnSeconds: 20, bodyDamage: 20, headDamage: 30 };
-export const WALL = { x: 615, y: 440, w: 50, h: 160 };
-export const PLAYERS = [{ name: 'Boy', x: 170 }, { name: 'Girl', x: 1110 }];
+export const CFG = { width: 1280, world: 2400, height: 720, ground: 600, hp: 100, gravity: 900,
+  minPower: 500, maxPower: 1600, chargeMs: 1400, turnSeconds: 20, bodyDamage: 20, headDamage: 30 };
+export const WALL = { x: 1175, y: 440, w: 50, h: 160 };
+export const PLAYERS = [{ name: 'Boy', x: 200 }, { name: 'Girl', x: 2200 }];
 export type Side = 0 | 1;
 export interface Point { x: number; y: number }
 export interface Shot { path: Point[]; hit: 'head' | 'body' | 'wall' | 'miss'; damage: number }
@@ -28,7 +28,7 @@ export function simulate(side: Side, angle: number, power: number, pierce = fals
     if (Math.hypot(x - target, y - (CFG.ground - 112)) < 34) return { path, hit: 'head', damage: CFG.headDamage };
     if (Math.abs(x - target) < 32 && y > CFG.ground - 88 && y < CFG.ground) return { path, hit: 'body', damage: CFG.bodyDamage };
     if (!pierce && x > WALL.x - 10 && x < WALL.x + WALL.w + 10 && y > WALL.y - 10) return { path, hit: 'wall', damage: 0 };
-    if (y >= CFG.ground || x < 0 || x > CFG.width) return { path, hit: 'miss', damage: 0 };
+    if (y >= CFG.ground || x < 0 || x > CFG.world) return { path, hit: 'miss', damage: 0 };
   }
 }
 
@@ -46,8 +46,8 @@ export type Level = 'easy' | 'medium' | 'hard';
 // Computer player: find a shot that hits, then blur it according to difficulty.
 export function aiShot(level: Level) {
   let best = { angle: 50, power: 900 };
-  search: for (let angle = 45; angle <= 65; angle += 5)
-    for (let power = 700; power <= CFG.maxPower; power += 10)
+  search: for (let angle = 40; angle <= 55; angle += 5)
+    for (let power = 1000; power <= CFG.maxPower; power += 10)
       if (simulate(1, angle, power).damage) { best = { angle, power }; break search; }
   const spread = { easy: 140, medium: 70, hard: 25 }[level];
   return { angle: best.angle, power: best.power + (Math.random() * 2 - 1) * spread };

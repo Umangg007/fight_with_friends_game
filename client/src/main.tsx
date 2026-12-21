@@ -47,8 +47,9 @@ function Arena({ mode, level, room, side, onLeave, onRematch }:
         {!online && <button onClick={pause}>{paused ? 'Resume' : 'Pause'}</button>}
         <button onClick={() => { audio.on = !sound; setSound(!sound); }}>{sound ? 'Sound on' : 'Sound off'}</button>
         <strong>{online && hud.turn === side ? 'Your turn' : `${PLAYERS[hud.turn].name}’s turn`}{mode !== 'practice' && `, ${hud.time}s`}</strong>
+        <span>{PLAYERS[0].name} {hud.hp[0]} HP, {PLAYERS[1].name} {hud.hp[1]} HP</span>
         <span>Angle {hud.angle}°</span>
-        <span>{hud.turn ? 'Slipper' : 'Ball'}</span>
+        <span>{hud.turn ? 'Teddy' : 'Bottle'}</span>
         <label>Power <meter max={100} value={hud.power} /></label>
         {away && room.status === 'playing' && <strong>Opponent reconnecting…</strong>}
       </div>}

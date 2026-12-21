@@ -5,14 +5,14 @@ import { sfx } from './sfx';
 import { paintWorld } from './world';
 
 export type Mode = 'local' | 'practice' | 'cpu' | 'online';
-export interface Hud { turn: Side; angle: number; power: number; time: number; winner: Side | null; kind: Power; used: Power[] }
+export interface Hud { turn: Side; angle: number; power: number; time: number; winner: Side | null; kind: Power; used: Power[]; hp: [number, number] }
 
 export class ArenaScene extends Phaser.Scene {
   private match = newMatch();
   private phase: 'aim' | 'charge' | 'flight' | 'over' = 'aim';
   private angle = 45; private charge = 0; private time_ = CFG.turnSeconds; private step = 0;
-  private shots: Shot[] = []; private balls: { ball: Phaser.GameObjects.Arc; shadow: Phaser.GameObjects.Ellipse; done: boolean }[] = [];
-  private kind: Power = 'none'; private damage = 0; private fired: Power = 'none';
+  private shots: Shot[] = []; private color = 0; private balls: { ball: Phaser.GameObjects.Container; shadow: Phaser.GameObjects.Ellipse; done: boolean }[] = [];
+  private kind: Power = 'none'; private damage = 0; private hold = 0; private fired: Power = 'none';
   private guide!: Phaser.GameObjects.Graphics; private bars!: Phaser.GameObjects.Graphics;
   private arrow!: Phaser.GameObjects.Triangle;
   private people: Phaser.GameObjects.Container[] = []; private arms: Phaser.GameObjects.Rectangle[] = [];
@@ -51,7 +51,7 @@ export class ArenaScene extends Phaser.Scene {
 
   create() {
     const G = CFG.ground;
-    this.cameras.main.setBounds(0, 0, CFG.width, CFG.height);
+    this.cameras.main.setBounds(0, 0, CFG.world, CFG.height);
     paintWorld(this);
     for (let y = 0; y < 4; y++) {
       this.add.rectangle(WALL.x + WALL.w / 2, WALL.y + 20 + y * 40, WALL.w, 37, 0x9a8c85).setStrokeStyle(3, 0x5d514d);
@@ -121,12 +121,24 @@ export class ArenaScene extends Phaser.Scene {
     const color = kind === 'mega' ? 0xff3b30 : kind === 'pierce' ? 0x35d0ff : side ? 0xa45ee5 : 0xff9f1c;
     this.balls = a.shots.map(() => ({ done: false,
       shadow: this.add.ellipse(0, CFG.ground + 4, 26, 8, 0x000000, 0.3),
-      ball: this.add.circle(-50, -50, kind === 'mega' ? 19 : 12, color).setStrokeStyle(3, 0x2b2030) }));
+      ball: this.item(side) }));
+    this.color = color;
     if (kind === 'heal') this.popup(PLAYERS[side].x, 440, '+25');
     else {
-      this.cameras.main.zoomTo(1.15, 300);
       this.tweens.add({ targets: this.arms[side], rotation: side ? Math.PI + 0.3 : -0.3, duration: 120, yoyo: true });
     }
+  }
+
+  private item(side: Side) {
+    const o = (x: number, y: number, w: number, h: number, c: number) => this.add.ellipse(x, y, w, h, c).setStrokeStyle(2, 0x2b2030);
+    const parts = side
+      ? [o(-10, -17, 13, 13, 0xb5773f), o(10, -17, 13, 13, 0xb5773f), o(-13, 5, 11, 18, 0xb5773f), o(13, 5, 11, 18, 0xb5773f),
+        o(-8, 18, 13, 13, 0xb5773f), o(8, 18, 13, 13, 0xb5773f), o(0, 6, 24, 26, 0xc98a4b), o(0, -10, 24, 22, 0xc98a4b),
+        o(0, -6, 11, 9, 0xf0d2a8), o(-5, -13, 4, 4, 0x2b2030), o(5, -13, 4, 4, 0x2b2030), o(0, 8, 12, 12, 0xf0d2a8)]
+      : [this.add.rectangle(0, 6, 18, 30, 0x3fa66b).setStrokeStyle(2, 0x2b2030), o(0, -9, 18, 12, 0x3fa66b),
+        this.add.rectangle(0, -19, 8, 16, 0x3fa66b).setStrokeStyle(2, 0x2b2030), this.add.rectangle(0, -29, 10, 6, 0xe8483f),
+        this.add.rectangle(0, 8, 18, 12, 0xfff1d0), this.add.rectangle(-5, 4, 3, 22, 0xffffff, 0.6)];
+    return this.add.container(-99, -99, parts);
   }
 
   private popup(x: number, y: number, label: string) {
@@ -152,10 +164,10 @@ export class ArenaScene extends Phaser.Scene {
       const path = this.shots[n].path, i = Math.min(path.length - 1, Math.floor(this.step)), p = path[i];
       if (b.done) return;
       const depth = 1 + Math.sin(Math.PI * i / path.length) * 0.7; // grows at the top of the arc
-      b.ball.setPosition(p.x, p.y).setScale(depth);
+      b.ball.setPosition(p.x, p.y).setScale(depth * (this.fired === 'mega' ? 1.7 : 1.2));
       b.shadow.setPosition(p.x, CFG.ground + 4).setScale(1 / depth);
-      if (n === 0) this.cameras.main.centerOn(p.x, p.y);
-      const dot = this.add.circle(p.x, p.y, 6 * depth, b.ball.fillColor, 0.4);
+      if (n === Math.floor(this.balls.length / 2)) this.cameras.main.centerOn(p.x, 360);
+      const dot = this.add.circle(p.x, p.y, 6 * depth, this.color, 0.4);
       this.tweens.add({ targets: dot, alpha: 0, scale: 0.1, duration: 250, onComplete: () => dot.destroy() });
       if (i === path.length - 1) { b.done = true; b.ball.destroy(); b.shadow.destroy(); this.hitFx(this.shots[n]); }
     });
@@ -163,7 +175,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private impact() {
-    this.cameras.main.zoomTo(1, 400); this.cameras.main.pan(CFG.width / 2, CFG.height / 2, 400, 'Sine.easeOut', true);
+    this.hold = 1000; // stay on the hit before moving to the next player
     if (this.mode === 'online') { this.phase = 'aim'; this.charge = 0; return this.apply(); }
     this.match = this.mode === 'practice' ? newMatch() : resolve(this.match, this.damage, this.fired);
     this.drawBars();
@@ -172,7 +184,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private nextTurn() {
     this.phase = 'aim'; this.angle = 45; this.charge = 0; this.time_ = CFG.turnSeconds;
-    if (this.mode === 'cpu' && this.match.turn === 1) this.time.delayedCall(900, () => {
+    if (this.mode === 'cpu' && this.match.turn === 1) this.time.delayedCall(2000, () => {
       const c = aiShot(this.level);
       if (this.phase === 'aim' && this.match.turn === 1) this.fire(c.angle, c.power, 'none');
     });
@@ -195,6 +207,11 @@ export class ArenaScene extends Phaser.Scene {
       if (this.time_ <= 0 && this.mode !== 'online') { this.match = resolve(this.match, 0); this.nextTurn(); }
     }
     if (this.phase === 'flight') this.fly(delta);
+    this.hold -= delta;
+    if (this.phase !== 'flight' && this.hold <= 0) {
+      const focus = this.phase === 'over' ? this.match.winner! : this.match.turn, cam = this.cameras.main;
+      cam.scrollX = Phaser.Math.Linear(cam.scrollX, Phaser.Math.Clamp(PLAYERS[focus].x - CFG.width / 2, 0, CFG.world - CFG.width), 0.08);
+    }
     this.guide.clear();
     const aiming = this.phase === 'aim' || this.phase === 'charge';
     this.arrow.setVisible(aiming).setPosition(PLAYERS[this.match.turn].x, 380);
@@ -203,6 +220,6 @@ export class ArenaScene extends Phaser.Scene {
       for (let i = 1; i <= 6; i++) this.guide.fillStyle(0xffffff).fillCircle(o.x + Math.cos(a) * d * i * 20, o.y - Math.sin(a) * i * 20, 6 - i * 0.6);
       this.arms[this.match.turn].rotation = d > 0 ? -a : Math.PI + a;
     }
-    this.onHud({ turn: this.match.turn ?? side, angle: Math.round(this.angle), power: Math.round(this.charge * 100), time: Math.max(0, Math.ceil(this.time_)), winner: this.match.winner, kind: this.kind, used: this.match.used[this.match.turn] });
+    this.onHud({ turn: this.match.turn ?? side, angle: Math.round(this.angle), power: Math.round(this.charge * 100), time: Math.max(0, Math.ceil(this.time_)), winner: this.match.winner, kind: this.kind, used: this.match.used[this.match.turn], hp: this.match.hp });
   }
 }
