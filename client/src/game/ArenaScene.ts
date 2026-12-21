@@ -3,6 +3,7 @@ import { CFG, WALL, PLAYERS, Side, Shot, Match, Level, Power, newMatch, launchPo
 
 import { sfx } from './sfx';
 import { paintWorld } from './world';
+import { makeFigure } from './characters';
 
 export type Mode = 'local' | 'practice' | 'cpu' | 'online';
 export interface Hud { turn: Side; angle: number; power: number; time: number; winner: Side | null; kind: Power; used: Power[]; hp: [number, number] }
@@ -15,7 +16,7 @@ export class ArenaScene extends Phaser.Scene {
   private kind: Power = 'none'; private damage = 0; private hold = 0; private fired: Power = 'none';
   private guide!: Phaser.GameObjects.Graphics; private bars!: Phaser.GameObjects.Graphics;
   private arrow!: Phaser.GameObjects.Triangle;
-  private people: Phaser.GameObjects.Container[] = []; private arms: Phaser.GameObjects.Rectangle[] = [];
+  private people: Phaser.GameObjects.Container[] = []; private arms: Phaser.GameObjects.Image[] = [];
   public mine: Side = 0; private locked = false; private ready = false;
   private next?: { m: Match; time: number; locked: boolean };
   constructor(private mode: Mode, private level: Level, private onHud: (h: Hud) => void,
@@ -60,20 +61,9 @@ export class ArenaScene extends Phaser.Scene {
     PLAYERS.forEach(p => this.add.ellipse(p.x, G + 2, 100, 22, 0x000000, 0.3));
 
     PLAYERS.forEach((p, i) => {
-      const dir = i ? -1 : 1, shirt = i ? 0xe8588a : 0x3478c6, hair = i ? 0x8a3b1f : 0x33241c;
-      const parts: Phaser.GameObjects.GameObject[] = [
-        this.add.rectangle(-13, -20, 14, 40, 0x34405c), this.add.rectangle(13, -20, 14, 40, 0x34405c),
-        this.add.rectangle(0, -63, 48, 52, shirt).setStrokeStyle(3, 0x2b2030),
-        this.add.circle(-dir * 8, -118, 31, hair)];
-      if (i) parts.push(this.add.ellipse(28, -104, 20, 48, hair));
-      parts.push(this.add.circle(0, -112, 27, 0xffd2a8).setStrokeStyle(3, 0x2b2030),
-        this.add.circle(dir * 7, -115, 4, 0x2b2030), this.add.circle(dir * 19, -115, 4, 0x2b2030),
-        this.add.ellipse(dir * 12, -100, 14, 6, 0x9c3d3d), this.add.ellipse(0, -137, 48, 18, hair),
-        this.add.ellipse(-dir * 14, -62, 14, 46, 0x000000, 0.18), this.add.ellipse(dir * 12, -72, 8, 30, 0xffffff, 0.3));
-      const arm = this.add.rectangle(dir * 8, -76, 42, 12, 0xffd2a8).setOrigin(0, 0.5).setStrokeStyle(2, 0x2b2030);
-      arm.rotation = i ? Math.PI - 1 : 1;
+      const { body, arm } = makeFigure(this, i as Side);
       this.arms.push(arm);
-      const c = this.add.container(p.x, G, [...parts, arm]);
+      const c = this.add.container(p.x, G, [body, arm]);
       this.people.push(c);
       this.tweens.add({ targets: c, scaleY: 1.025, duration: 700 + i * 90, yoyo: true, repeat: -1 });
     });
