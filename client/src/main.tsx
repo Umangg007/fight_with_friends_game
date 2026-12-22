@@ -6,6 +6,7 @@ import { ArenaScene, Hud, Mode } from './game/ArenaScene';
 import { audio, sfx } from './game/sfx';
 import { CFG, PLAYERS, POWERS, Power, Level, Match, Side } from '../../shared/game';
 import Backdrop from './Backdrop';
+import ChatBox, { ChatMsg } from './Chat';
 import './styles.css';
 
 interface Room { code: string; status: 'lobby' | 'playing' | 'finished'; match: Match; matchId: string; timeLeft: number;
@@ -75,10 +76,11 @@ function App() {
   const [code, setCode] = useState(invite), [error, setError] = useState('');
   const [online, setOnline] = useState(true), [round, setRound] = useState(0);
   const joined = useRef(invite);
+  const [chat, setChat] = useState<ChatMsg[]>([]);
   const [sound, setSound] = useState(audio.on), [settings, setSettings] = useState(false);
 
   const reset = (message = '') => {
-    joined.current = ''; setRoom(undefined); setMode(undefined); setError(message);
+    joined.current = ''; setRoom(undefined); setMode(undefined); setError(message); setChat([]);
     history.replaceState(null, '', location.pathname); socket.disconnect(); setOnline(true);
   };
   const entered = (a: { error?: string; code: string; side: Side }) => {
@@ -97,16 +99,19 @@ function App() {
     socket.on('connect_error', () => setOnline(false));
     socket.on('room:update', setRoom);
     socket.on('room:closed', reset);
+    socket.on('chat:history', setChat);
+    socket.on('chat:message', (m: ChatMsg) => setChat(c => [...c.slice(-49), m]));
     if (invite) socket.connect();
     return () => { socket.removeAllListeners(); };
   }, []);
 
   const leave = () => { sfx('click'); socket.emit('room:leave'); reset(); };
   const play = (m: Mode) => { sfx('click'); setError(''); setMode(m); };
+  const chatBox = room && <ChatBox messages={chat} side={side} onSend={t => socket.emit('chat:send', t)} />;
   const banner = !online && <div className="banner">Reconnecting to the server…</div>;
 
   if (room && room.status !== 'lobby') return <>{banner}<Arena key={room.matchId} mode="online" level={level} room={room} side={side}
-    onLeave={leave} onRematch={() => socket.emit('rematch:request')} /></>;
+    onLeave={leave} onRematch={() => socket.emit('rematch:request')} />{chatBox}</>;
 
   if (room) {
     const link = `${location.origin}${location.pathname}?room=${room.code}`;
@@ -118,7 +123,7 @@ function App() {
         <i style={{ background: i ? '#e8588a' : '#3478c6' }} />{PLAYERS[i].name}{i === side && ' (you)'}: {!p ? 'waiting…' : !p.online ? 'reconnecting…' : p.ready ? 'ready' : 'not ready'}</p>)}
       <button disabled={!room.players.every(p => p) || room.players[side]?.ready} onClick={() => socket.emit('player:ready')}>Ready</button>
       <button className="plain" onClick={leave}>{side === 0 ? 'Cancel room' : 'Leave room'}</button>
-    </section></main>;
+    </section>{chatBox}</main>;
   }
 
   if (mode && mode !== 'online') return <Arena key={round} mode={mode} level={level} side={0}

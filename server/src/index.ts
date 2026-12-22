@@ -6,6 +6,7 @@ import { CFG, Match, Side, Power, POWERS, newMatch, resolve, attack } from '../.
 
 interface Player { token: string; sid: string; online: boolean; ready: boolean; rematch: boolean; drop?: NodeJS.Timeout }
 interface Room { code: string; players: (Player | null)[]; status: 'lobby' | 'playing' | 'finished';
+  chat: { id: number; side: Side; text: string }[]; seq: number;
   match: Match; matchId: string; deadline: number; busy: boolean; timer?: NodeJS.Timeout; touched: number }
 
 const app = express();
@@ -61,7 +62,7 @@ io.on('connection', (socket: Socket) => {
     clearTimeout(old?.drop);
     r.players[side] = { token, sid: socket.id, online: true, ready: old?.ready ?? false, rematch: old?.rematch ?? false };
     socket.data.code = r.code; socket.join(r.code); r.touched = Date.now();
-    ack({ code: r.code, side });
+    ack({ code: r.code, side }); socket.emit('chat:history', r.chat);
     if (old && r.status === 'playing' && !r.busy) startTurn(r); else update(r);
   };
 
@@ -70,7 +71,7 @@ io.on('connection', (socket: Socket) => {
     let code = '';
     do code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('');
     while (rooms.has(code));
-    const r: Room = { code, players: [null, null], status: 'lobby', match: newMatch(), matchId: '', deadline: 0, busy: false, touched: Date.now() };
+    const r: Room = { code, players: [null, null], status: 'lobby', chat: [], seq: 0, match: newMatch(), matchId: '', deadline: 0, busy: false, touched: Date.now() };
     rooms.set(code, r); enter(r, 0, token, ack);
   });
 
@@ -105,6 +106,17 @@ io.on('connection', (socket: Socket) => {
       if (r.match.winner !== null) r.status = 'finished';
       startTurn(r);
     }, Math.max(100, ...a.shots.map(s => s.path.length)) / 120 * 1000);
+  });
+
+  socket.on('chat:send', (text: unknown) => {
+    const m = mine(); if (!m || typeof text !== 'string') return;
+    const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    const now = Date.now(), recent = ((socket.data.chatTimes ?? []) as number[]).filter(t => now - t < 5000);
+    if (!clean || recent.length >= 5) return; // at most 5 messages per 5 seconds
+    socket.data.chatTimes = [...recent, now];
+    const msg = { id: ++m.r.seq, side: m.side, text: clean };
+    m.r.chat = [...m.r.chat.slice(-29), msg];
+    io.to(m.r.code).emit('chat:message', msg);
   });
 
   socket.on('rematch:request', () => {
