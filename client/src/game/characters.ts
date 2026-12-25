@@ -81,6 +81,8 @@ function boy(c: C) {
   stroke(c, 'M116 107 Q120 103 124 107 M82 106 L72 104 M158 106 L168 104', '#8f9298', 3);
 }
 
+export const drawAvatar = (c: C, side: 0 | 1) => (side ? girl : boy)(c);
+
 export function makeFigure(s: Phaser.Scene, side: 0 | 1) {
   texture(s, `avatar${side}`, 240, 340, side ? girl : boy);
   texture(s, `avatarArm${side}`, 108, 40, c => {

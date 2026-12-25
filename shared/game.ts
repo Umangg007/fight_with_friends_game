@@ -1,6 +1,6 @@
 // Pure rules and physics. The Phase 5 server will import this same file.
 export const CFG = { width: 1280, world: 2400, height: 720, ground: 600, hp: 100, gravity: 900,
-  minPower: 500, maxPower: 1600, chargeMs: 1400, turnSeconds: 20, bodyDamage: 20, headDamage: 30 };
+  minPower: 500, maxPower: 1600, chargeMs: 1400, turnSeconds: 16, bodyDamage: 20, headDamage: 30 };
 export const WALL = { x: 1175, y: 440, w: 50, h: 160 };
 export const PLAYERS = [{ name: 'Boy', x: 200 }, { name: 'Girl', x: 2200 }];
 export type Side = 0 | 1;

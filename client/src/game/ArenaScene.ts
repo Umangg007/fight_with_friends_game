@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CFG, WALL, PLAYERS, Side, Shot, Match, Level, Power, newMatch, launchPoint, resolve, aiShot, attack } from '../../../shared/game';
 
+import { createFloatingBubbleTrigger } from './speech';
+import type { FloatingBubbleTrigger } from '../../../shared/chat';
 import { sfx } from './sfx';
 import { paintWorld } from './world';
 import { makeFigure } from './characters';
@@ -9,6 +11,7 @@ export type Mode = 'local' | 'practice' | 'cpu' | 'online';
 export interface Hud { turn: Side; angle: number; power: number; time: number; winner: Side | null; kind: Power; used: Power[]; hp: [number, number] }
 
 export class ArenaScene extends Phaser.Scene {
+  onTriggerFloatingBubble?: FloatingBubbleTrigger;
   private match = newMatch();
   private phase: 'aim' | 'charge' | 'flight' | 'over' = 'aim';
   private angle = 45; private charge = 0; private time_ = CFG.turnSeconds; private step = 0;
@@ -87,6 +90,7 @@ export class ArenaScene extends Phaser.Scene {
     this.arrow = this.add.triangle(0, 0, 0, 0, 34, 0, 17, 26, 0xffc928).setStrokeStyle(3, 0x2b2030);
     this.tweens.add({ targets: this.arrow, scale: 1.25, duration: 450, yoyo: true, repeat: -1 });
     this.drawBars();
+    this.onTriggerFloatingBubble = createFloatingBubbleTrigger(this);
     this.ready = true; this.apply();
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {

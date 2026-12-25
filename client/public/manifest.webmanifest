@@ -1,0 +1,9 @@
+{
+  "name": "Bastion Brawl",
+  "short_name": "Bastion Brawl",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#231915",
+  "theme_color": "#231915"
+}

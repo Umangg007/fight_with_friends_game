@@ -4,9 +4,11 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Server, Socket } from 'socket.io';
 import { CFG, Match, Side, Power, POWERS, newMatch, resolve, attack } from '../../shared/game';
 
+import { CHAT_LIMIT, CHAT_COOLDOWN, chatType, type ChatMsg } from '../../shared/chat';
+
 interface Player { token: string; sid: string; online: boolean; ready: boolean; rematch: boolean; drop?: NodeJS.Timeout }
 interface Room { code: string; players: (Player | null)[]; status: 'lobby' | 'playing' | 'finished';
-  chat: { id: number; side: Side; text: string }[]; seq: number;
+  chat: ChatMsg[]; seq: number;
   match: Match; matchId: string; deadline: number; busy: boolean; timer?: NodeJS.Timeout; touched: number }
 
 const app = express();
@@ -108,15 +110,18 @@ io.on('connection', (socket: Socket) => {
     }, Math.max(100, ...a.shots.map(s => s.path.length)) / 120 * 1000);
   });
 
-  socket.on('chat:send', (text: unknown) => {
-    const m = mine(); if (!m || typeof text !== 'string') return;
-    const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
-    const now = Date.now(), recent = ((socket.data.chatTimes ?? []) as number[]).filter(t => now - t < 5000);
-    if (!clean || recent.length >= 5) return; // at most 5 messages per 5 seconds
-    socket.data.chatTimes = [...recent, now];
-    const msg = { id: ++m.r.seq, side: m.side, text: clean };
+  socket.on('chat:send', (text: unknown, ack?: (accepted: boolean) => void) => {
+    const reply = (accepted: boolean) => { if (typeof ack === 'function') ack(accepted); };
+    const m = mine();
+    if (!m || typeof text !== 'string') return reply(false);
+    const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    const now = Date.now();
+    const previous = m.r.chat.findLast(msg => msg.side === m.side);
+    if (!clean || clean.length > CHAT_LIMIT || (previous && now - previous.sentAt < CHAT_COOLDOWN)) return reply(false);
+    const msg: ChatMsg = { id: ++m.r.seq, side: m.side, text: clean, type: chatType(clean), sentAt: now };
     m.r.chat = [...m.r.chat.slice(-29), msg];
     io.to(m.r.code).emit('chat:message', msg);
+    reply(true);
   });
 
   socket.on('rematch:request', () => {

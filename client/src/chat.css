@@ -1,0 +1,67 @@
+.yard-chat {
+  --line: #1f1f1f;
+  position: fixed; z-index: 8; right: max(12px, env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom)); color: var(--line);
+  font-family: Fredoka, system-ui, sans-serif;
+}
+/* Keep the hit surface mounted through release, so a chat dismissal consumes the whole tap. */
+.yard-dismiss { position: fixed; inset: 0; z-index: -1; touch-action: none; }
+.menu > .yard-chat { position: fixed; }
+.yard-chat button { border: 2.5px solid var(--line); box-shadow: 0 3px var(--line); }
+.yard-chat button:active:not(:disabled) { transform: translateY(2px) scale(.96); box-shadow: 0 1px var(--line); }
+.yard-chat :focus-visible { outline: 3px solid #174da5; outline-offset: 1px; }
+.yard-toggle { display: grid; place-items: center; width: 48px; height: 48px; padding: 9px; border-radius: 17px; background: linear-gradient(145deg,#ffe69a,#ffa546); }
+.yard-chat svg { width: 28px; height: 28px; flex: none; }
+.yard-toggle b { position: absolute; right: -5px; top: -7px; padding: 1px 5px; min-width: 20px; border-radius: 999px; border: 2px solid var(--line); background: #ab303f; color: white; font-size: 12px; animation: yard-pulse 1.8s ease-out infinite; }
+.yard-drawer {
+  position: absolute; bottom: calc(100% + 10px); right: 0; width: min(340px, calc(100vw - 24px));
+  height: min(383px, calc(100dvh - 86px - env(safe-area-inset-bottom)));
+  display: flex; flex-direction: column; border: 3px solid var(--line); border-radius: 19px; overflow: auto;
+  background: rgba(255,245,220,.94); backdrop-filter: blur(9px); box-shadow: 4px 5px 0 var(--line);
+  transform-origin: bottom right; transition: transform .24s cubic-bezier(.2,1.22,.36,1), opacity .16s;
+}
+.yard-drawer[data-open=false] { transform: translateY(8px) scale(.92); opacity: 0; pointer-events: none; }
+.yard-head { display: flex; align-items: center; gap: 9px; padding: 7px 12px; border-bottom: 2.5px solid var(--line); background: linear-gradient(105deg,#ffcd72,#f99d68); }
+.yard-head h2 { font-size: 21px; letter-spacing: -.5px; }
+.yard-head button { margin-left: auto; background: #fff2cf; min-height: 28px; width: 29px; padding: 0; border-radius: 9px; font-size: 18px; }
+.yard-history { display: flex; flex: 1; flex-direction: column; gap: 7px; min-height: 48px; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px;
+  background-image: repeating-linear-gradient(transparent 0 21px,#ac804422 21px 22px); }
+.yard-empty { display: grid; justify-items: center; gap: 3px; margin: auto; color: #735237; font-size: 13px; }
+.yard-empty span { font-size: 24px; }
+.yard-entry { align-self: flex-start; display: grid; justify-items: start; gap: 2px; max-width: 86%; }
+.yard-entry[data-mine=true] { align-self: flex-end; justify-items: end; }
+.yard-entry small { font-size: 11px; color: #634e40; }
+.yard-entry time { margin-left: 4px; font-weight: 400; }
+.yard-message { background: #fffaf0; padding: 4px 9px; border: 2px solid var(--line); border-radius: 11px 11px 11px 2px; box-shadow: 1px 2px var(--line); overflow-wrap: anywhere; font-size: 14px; }
+.yard-entry[data-mine=true] .yard-message { background: #ffe2a0; border-radius: 11px 11px 2px 11px; }
+.yard-message[data-emote=true] { font-size: 24px; line-height: 1.15; animation: yard-pop .25s ease-out; }
+.yard-tools { padding: 6px 10px 8px; border-top: 2px solid #b99565; }
+.yard-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.yard-tabs button { min-height: 29px; padding: 1px 9px; font-size: 13px; border-radius: 8px; background: transparent; border-color: transparent; box-shadow: none; }
+.yard-tabs [aria-selected=true] { color: #fff9e5; background: #342820; }
+.yard-presets { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
+.yard-presets[data-emotes=true] { grid-template-columns: repeat(6,1fr); }
+.yard-presets button { min-width: 0; min-height: 30px; padding: 2px; border-radius: 8px; font-size: 13px; background: #fff2d6; }
+.yard-presets[data-emotes=true] button { min-height: 38px; font-size: 23px; }
+.yard-presets button span { display: inline-block; }
+.yard-presets button:hover:not(:disabled) span { animation: yard-pop .28s ease-out; }
+.yard-meter { height: 3px; margin: 5px 1px 3px; overflow: hidden; border-radius: 3px; }
+.yard-meter i { display: block; height: 100%; background: #b35c2e; transform-origin: left; animation: yard-cool 1.5s linear forwards; }
+.yard-compose { display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; align-items: center; border-radius: 11px; border: 2.5px solid var(--line); padding: 3px; background: #fffdf4; }
+.yard-compose input { flex: 1; min-width: 0; width: 0; min-height: 32px; padding: 0 4px; border: none; background: transparent; box-shadow: none; text-align: left; font: inherit; font-size: 16px; }
+.yard-compose span { font-size: 10px; color: #715d4c; }
+.yard-compose button { min-height: 32px; padding: 0 9px; border-radius: 7px; background: #ffba47; font-size: 14px; box-shadow: 0 0 8px #ffae4188; }
+.yard-compose button:disabled { background: #e6dfd1; box-shadow: none; }
+.yard-tools footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 5px; color: #695240; font-size: 12px; }
+.yard-tools footer small:empty:only-child { display: none; }
+@keyframes yard-pop { 50% { transform: scale(1.16) rotate(-5deg); } }
+@keyframes yard-cool { to { transform: scaleX(0); } }
+@keyframes yard-pulse { 70% { box-shadow: 0 0 0 5px #cc514100; } 0% { box-shadow: 0 0 0 0 #cc514188; } }
+@media (max-width: 610px) {
+  .yard-chat.in-match { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .in-match .yard-drawer { max-height: calc(100dvh - 145px - env(safe-area-inset-bottom)); }
+}
+@media (max-height: 390px) { .yard-head { padding-block: 3px; } .yard-history { min-height: 36px; } }
+@media (prefers-reduced-motion: reduce) {
+  .yard-chat *, .yard-chat button:hover:not(:disabled) span { animation-duration: .01ms; animation-iteration-count: 1; transition-duration: .01ms; }
+}
