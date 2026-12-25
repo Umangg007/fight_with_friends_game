@@ -21,6 +21,13 @@ function SpeechIcon() {
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+function MessageTime({ sentAt }: { sentAt: unknown }) {
+  if (typeof sentAt !== 'number' && typeof sentAt !== 'string') return null;
+  const date = new Date(sentAt);
+  if (!Number.isFinite(date.getTime())) return null;
+  return <time dateTime={date.toISOString()}>{clock.format(date)}</time>;
+}
+
 const emoteNames = ['Laugh', 'Applause', 'Angry', 'Wave', 'Cool', 'Mind blown'];
 
 export default function ChatBox({ roomCode, messages, side, connected, inMatch, onSend }: ChatProps) {
@@ -82,7 +89,7 @@ export default function ChatBox({ roomCode, messages, side, connected, inMatch, 
       <div className="yard-history" ref={log} role="log" aria-label="Message history" aria-live={open ? 'polite' : 'off'}>
         {!messages.length && <div className="yard-empty"><span aria-hidden="true">👋</span>Wave to your friend!</div>}
         {messages.map(m => <div className="yard-entry" data-mine={m.side === side} key={m.id}>
-          <small>{PLAYERS[m.side].name}{m.side === side && ' · You'} <time dateTime={new Date(m.sentAt).toISOString()}>{clock.format(m.sentAt)}</time></small>
+          <small>{PLAYERS[m.side].name}{m.side === side && ' · You'} <MessageTime sentAt={m.sentAt} /></small>
           <span className="yard-message" data-emote={m.type === 'emote'}>{m.text}</span>
         </div>)}
       </div>
